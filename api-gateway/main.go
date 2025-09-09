@@ -10,57 +10,41 @@ import (
 	"os"
 	"strings"
 	"time"
-)
 
-// Service represents a backend microservice
-type Service struct {
-	Name     string
-	URL      string
-	Patterns []string
-}
-
-var (
-	// Configuration from environment variables
-	port              = getEnv("PORT", "8000")
-	userServiceURL    = getEnv("USER_SERVICE_URL", "http://user-service:3001")
-	submissionServiceURL = getEnv("SUBMISSION_SERVICE_URL", "http://submission-service:3002")
+	"github.com/siddharth786s1/codesnap/api-gateway/config"
 )
 
 func main() {
-	log.Println("Starting API Gateway on port", port)
+	// Load configuration
+	cfg := config.GetConfig()
+	log.Println("Starting API Gateway on port", cfg.Port)
 
-	// Define our services
-	services := []Service{
-		{
-			Name:     "user-service",
-			URL:      userServiceURL,
-			Patterns: []string{"/api/v1/users", "/api/v1/auth"},
-		},
-		{
-			Name:     "submission-service",
-			URL:      submissionServiceURL,
-			Patterns: []string{"/api/v1/submit", "/api/v1/submissions"},
-		},
-	}
-
-	// Set up routes
-	http.HandleFunc("/", createProxyHandler(services))
+	// Create router with middleware
+	mux := http.NewServeMux()
+	
+	// Add routes
+	mux.HandleFunc("/", createProxyHandler(cfg.Services))
 	
 	// Health check endpoint
-	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
+	// Apply middleware
+	handler := corsMiddleware(loggingMiddleware(securityHeadersMiddleware(mux)))
+
 	// Start server
 	server := &http.Server{
-		Addr:         ":" + port,
+		Addr:         ":" + cfg.Port,
+		Handler:      handler,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
 
+	log.Println("API Gateway is ready to handle requests")
 	log.Fatal(server.ListenAndServe())
 }
 
@@ -131,7 +115,7 @@ func getEnv(key, defaultValue string) string {
 	return defaultValue
 }
 
-// Middleware for logging requests (can be expanded later)
+// loggingMiddleware logs information about each request
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		startTime := time.Now()
@@ -146,5 +130,37 @@ func loggingMiddleware(next http.Handler) http.Handler {
 			r.RemoteAddr,
 			duration,
 		)
+	})
+}
+
+// corsMiddleware adds CORS headers to responses
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Set CORS headers
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		
+		// Handle preflight requests
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		
+		next.ServeHTTP(w, r)
+	})
+}
+
+// securityHeadersMiddleware adds security-related headers to responses
+func securityHeadersMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Set security headers
+		w.Header().Set("X-XSS-Protection", "1; mode=block")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'")
+		
+		next.ServeHTTP(w, r)
 	})
 }

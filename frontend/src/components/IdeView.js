@@ -134,7 +134,7 @@ public class Solution {
       const token = localStorage.getItem('jwt_token') || 'dummy_token';
       
       const response = await axios.post(
-        '/api/v1/submit',
+        '/api/v1/submissions/submit',
         {
           problem_id: problem.id,
           language,
