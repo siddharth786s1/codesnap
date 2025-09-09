@@ -72,7 +72,26 @@ public class Solution {
         int b = scanner.nextInt();
         System.out.println(solve(a, b));
     }
-}`
+}`,
+
+    javascript: `function solve(a, b) {
+    // Your code here
+    return a + b;
+}
+
+// Read input
+const readline = require('readline');
+const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: false
+});
+
+rl.on('line', (line) => {
+    const [a, b] = line.split(' ').map(Number);
+    console.log(solve(a, b));
+    rl.close();
+});`
   };
 
   // Set initial code template when language changes
@@ -89,9 +108,10 @@ public class Solution {
         try {
           // Get the JWT token from localStorage (in a real app)
           const token = localStorage.getItem('jwt_token') || 'dummy_token';
+          const apiVersion = process.env.REACT_APP_API_VERSION || 'v1';
           
           const response = await axios.get(
-            `/api/v1/submissions/${submissionId}`,
+            `/api/${apiVersion}/submissions/${submissionId}`,
             {
               headers: {
                 Authorization: `Bearer ${token}`
@@ -132,9 +152,10 @@ public class Solution {
       
       // Get the JWT token from localStorage (in a real app)
       const token = localStorage.getItem('jwt_token') || 'dummy_token';
+      const apiVersion = process.env.REACT_APP_API_VERSION || 'v1';
       
       const response = await axios.post(
-        '/api/v1/submissions/submit',
+        `/api/${apiVersion}/submissions/submit`,
         {
           problem_id: problem.id,
           language,
@@ -232,6 +253,7 @@ public class Solution {
             <option value="python">Python</option>
             <option value="cpp">C++</option>
             <option value="java">Java</option>
+            <option value="javascript">JavaScript</option>
           </select>
           
           <select

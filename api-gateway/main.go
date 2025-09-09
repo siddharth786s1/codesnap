@@ -49,7 +49,7 @@ func main() {
 }
 
 // Create a proxy handler that routes requests to the appropriate service
-func createProxyHandler(services []Service) func(http.ResponseWriter, *http.Request) {
+func createProxyHandler(services []config.Service) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Log the request
 		log.Printf("%s %s", r.Method, r.URL.Path)
@@ -72,7 +72,7 @@ func createProxyHandler(services []Service) func(http.ResponseWriter, *http.Requ
 }
 
 // Proxy a request to the appropriate service
-func proxyRequest(w http.ResponseWriter, r *http.Request, service Service) {
+func proxyRequest(w http.ResponseWriter, r *http.Request, service config.Service) {
 	// Parse the URL
 	remote, err := url.Parse(service.URL)
 	if err != nil {

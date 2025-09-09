@@ -38,13 +38,37 @@ git clone https://github.com/siddharth786s1/codesnap.git
 cd codesnap
 ```
 
-2. Start the services:
+2. Run the setup script:
 
 ```bash
-docker-compose up
+./setup.sh
 ```
 
+This script will:
+- Create all necessary .env files
+- Generate a secure JWT secret
+- Build and start the Docker containers
+- Initialize the database with schema and sample problems
+
 3. Access the application at http://localhost:3000
+
+### Development Mode
+
+For a better development experience with hot reloading:
+
+```bash
+docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+### Troubleshooting
+
+If you encounter issues, run the diagnostic script:
+
+```bash
+./diagnose.sh
+```
+
+This will check container status, service health, and show recent logs for all services.
 
 ## Development
 
@@ -55,6 +79,17 @@ Each service can be developed independently:
 - Submission Service: Node.js/Express API at `/submission-service`
 - Judge Worker: Go service at `/judge-worker`
 - API Gateway: Go service at `/api-gateway`
+
+### Supported Languages
+
+CodeSnap currently supports the following programming languages:
+
+- Python
+- C++
+- Java
+- JavaScript
+
+Each language runs in its own Docker container with appropriate runtime:
 
 ## Security
 

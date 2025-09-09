@@ -1,4 +1,4 @@
-const { isValidLanguage } = require('../models/submission');
+const { isValidLanguage, allowedLanguages } = require('../models/submission');
 
 // Submission validation middleware
 function validateSubmission(req, res, next) {

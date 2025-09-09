@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -65,6 +67,9 @@ func main() {
 		log.Fatalf("Failed to ping database: %v", err)
 	}
 	log.Println("Connected to PostgreSQL")
+	
+	// Start a simple health check HTTP server
+	go startHealthCheckServer()
 
 	// Connect to RabbitMQ
 	conn, err := amqp.Dial(rabbitmqURL)
@@ -304,6 +309,8 @@ func createSourceFile(workDir, language, sourceCode string) (string, error) {
 		filename = "solution.cpp"
 	case "java":
 		filename = "Solution.java"
+	case "javascript":
+		filename = "solution.js"
 	default:
 		return "", fmt.Errorf("unsupported language: %s", language)
 	}
@@ -317,7 +324,7 @@ func createSourceFile(workDir, language, sourceCode string) (string, error) {
 
 // runCodeInDocker runs the code in a Docker container
 func runCodeInDocker(containerName, workDir, sourceFilePath, inputFilePath, language string) (string, int, int, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	// Get container image and run command based on language
@@ -325,27 +332,50 @@ func runCodeInDocker(containerName, workDir, sourceFilePath, inputFilePath, lang
 	switch language {
 	case "python":
 		image = "python:3.9-alpine"
-		cmd = "python /code/solution.py < /code/input.txt"
+		cmd = "/usr/bin/time -f \"%e,%M\" python /code/solution.py < /code/input.txt"
 	case "cpp":
 		image = "gcc:latest"
-		cmd = "g++ -o /code/solution /code/solution.cpp && /code/solution < /code/input.txt"
+		cmd = "g++ -o /code/solution /code/solution.cpp && /usr/bin/time -f \"%e,%M\" /code/solution < /code/input.txt"
 	case "java":
 		image = "openjdk:11-jdk-slim"
-		cmd = "cd /code && javac Solution.java && java Solution < /code/input.txt"
+		cmd = "cd /code && javac Solution.java && /usr/bin/time -f \"%e,%M\" java Solution < /code/input.txt"
+	case "javascript":
+		image = "node:14-alpine"
+		cmd = "/usr/bin/time -f \"%e,%M\" node /code/solution.js < /code/input.txt"
 	default:
 		return "", 0, 0, fmt.Errorf("unsupported language: %s", language)
+	}
+
+	// Create a wrapper script to capture timing and output
+	wrapperScript := `#!/bin/sh
+mkdir -p /tmp/output
+/usr/bin/time -f "%e,%M" sh -c '` + cmd + `' 2> /tmp/output/stats.txt > /tmp/output/result.txt
+cat /tmp/output/result.txt
+`
+	wrapperPath := filepath.Join(workDir, "wrapper.sh")
+	if err := os.WriteFile(wrapperPath, []byte(wrapperScript), 0755); err != nil {
+		return "", 0, 0, fmt.Errorf("failed to create wrapper script: %v", err)
 	}
 
 	// Run Docker container with resource limits
 	runCmd := exec.CommandContext(ctx, "docker", "run", "--rm", "--name", containerName,
 		"--memory=256m", "--cpus=1",
 		"--network=none",
-		"--read-only",
+		"--cap-drop=ALL",
+		"--security-opt=no-new-privileges",
 		"-v", fmt.Sprintf("%s:/code", workDir),
+		"--tmpfs", "/tmp:exec,size=64m",
 		image,
-		"/bin/sh", "-c", cmd)
+		"/bin/sh", "-c", "apk add --no-cache time && /code/wrapper.sh")
 
+	startTime := time.Now()
 	output, err := runCmd.CombinedOutput()
+	executionDuration := time.Since(startTime)
+
+	// Default values in case we can't get actual stats
+	execTime := int(executionDuration.Milliseconds())
+	memUsed := 10000 // Default memory in KB
+
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			// Kill the container if it's still running
@@ -355,10 +385,20 @@ func runCodeInDocker(containerName, workDir, sourceFilePath, inputFilePath, lang
 		return "", 0, 0, fmt.Errorf("runtime error: %v: %s", err, string(output))
 	}
 
-	// Get execution statistics (this is a simplified implementation)
-	// In a real implementation, you would get these values from Docker stats
-	execTime := 100 // Placeholder for execution time in ms
-	memUsed := 10000 // Placeholder for memory usage in KB
+	// Try to read the stats file
+	statsPath := filepath.Join(workDir, "stats.txt")
+	if statsData, readErr := os.ReadFile(statsPath); readErr == nil {
+		stats := strings.TrimSpace(string(statsData))
+		parts := strings.Split(stats, ",")
+		if len(parts) == 2 {
+			if secsFloat, parseErr := strconv.ParseFloat(parts[0], 64); parseErr == nil {
+				execTime = int(secsFloat * 1000) // Convert seconds to milliseconds
+			}
+			if mem, parseErr := strconv.Atoi(parts[1]); parseErr == nil {
+				memUsed = mem // Memory in KB
+			}
+		}
+	}
 
 	return string(output), execTime, memUsed, nil
 }

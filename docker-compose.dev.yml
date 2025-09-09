@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  api-gateway:
+    command: go run main.go
+    volumes:
+      - ./api-gateway:/app
+    environment:
+      - GO111MODULE=on
+
+  user-service:
+    command: npm run dev
+    volumes:
+      - ./user-service:/app
+      - /app/node_modules
+
+  submission-service:
+    command: npm run dev
+    volumes:
+      - ./submission-service:/app
+      - /app/node_modules
+
+  judge-worker:
+    command: air -c .air.toml
+    volumes:
+      - ./judge-worker:/app
+
+  frontend:
+    command: npm start
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - CHOKIDAR_USEPOLLING=true

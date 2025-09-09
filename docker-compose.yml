@@ -11,59 +11,76 @@ services:
       - submission-service
     networks:
       - codesnap-network
-    environment:
-      - USER_SERVICE_URL=http://user-service:3001
-      - SUBMISSION_SERVICE_URL=http://submission-service:3002
+    env_file:
+      - ./api-gateway/.env
+    volumes:
+      - ./api-gateway:/app
 
   frontend:
     build:
       context: ./frontend
     ports:
-      - "3000:3000"
+      - "3000:80"
     depends_on:
       - api-gateway
     networks:
       - codesnap-network
-    environment:
-      - API_GATEWAY_URL=http://api-gateway:8000
+    env_file:
+      - ./frontend/.env
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
 
   user-service:
     build:
       context: ./user-service
+      args:
+        NODE_ENV: development
+    ports:
+      - "3001:3001"
     depends_on:
       - postgres
-      - rabbitmq
     networks:
       - codesnap-network
-    environment:
-      - DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+    env_file:
+      - ./user-service/.env
+    volumes:
+      - ./user-service:/app
+      - /app/node_modules
 
   submission-service:
     build:
       context: ./submission-service
+      args:
+        NODE_ENV: development
+    ports:
+      - "3002:3002"
     depends_on:
       - postgres
       - rabbitmq
     networks:
       - codesnap-network
-    environment:
-      - DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+    env_file:
+      - ./submission-service/.env
+    volumes:
+      - ./submission-service:/app
+      - /app/node_modules
 
   judge-worker:
     build:
       context: ./judge-worker
+    ports:
+      - "3003:3003"
     depends_on:
       - postgres
       - rabbitmq
     networks:
       - codesnap-network
-    environment:
-      - DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
-      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+    env_file:
+      - ./judge-worker/.env
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock  # Required for creating secure execution sandboxes
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./judge-worker:/app
 
   postgres:
     image: postgres:14-alpine

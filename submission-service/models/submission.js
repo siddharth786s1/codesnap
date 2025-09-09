@@ -33,7 +33,7 @@ class Submission {
 }
 
 // Define allowed languages and validation
-const allowedLanguages = ['python', 'cpp', 'java'];
+const allowedLanguages = ['python', 'cpp', 'java', 'javascript'];
 
 function isValidLanguage(language) {
   return allowedLanguages.includes(language);
