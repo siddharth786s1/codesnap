@@ -1,0 +1,155 @@
+.ide-container {
+  display: flex;
+  height: calc(100vh - 64px); /* Subtract header height */
+  overflow: hidden;
+}
+
+.problem-panel {
+  flex: 0 0 40%;
+  padding: 20px;
+  overflow-y: auto;
+  background-color: #f5f5f5;
+  border-right: 1px solid #ddd;
+}
+
+.problem-panel h1 {
+  margin-top: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ddd;
+}
+
+.problem-description {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.sample-case {
+  margin: 20px 0;
+  padding: 15px;
+  background-color: #fff;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.sample-input,
+.sample-output,
+.sample-explanation {
+  margin-bottom: 10px;
+}
+
+.sample-input h4,
+.sample-output h4,
+.sample-explanation h4 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  color: #555;
+}
+
+.sample-input pre,
+.sample-output pre {
+  margin: 0;
+  padding: 10px;
+  background-color: #f9f9f9;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-family: monospace;
+}
+
+.editor-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-controls {
+  display: flex;
+  padding: 10px;
+  background-color: #333;
+  align-items: center;
+  gap: 10px;
+}
+
+.editor-controls select {
+  padding: 8px 12px;
+  border: none;
+  border-radius: 4px;
+  background-color: #444;
+  color: #fff;
+  cursor: pointer;
+}
+
+.submit-button {
+  margin-left: auto;
+  padding: 8px 20px;
+  background-color: #4caf50;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background-color 0.2s;
+}
+
+.submit-button:hover {
+  background-color: #45a049;
+}
+
+.submit-button:disabled {
+  background-color: #cccccc;
+  cursor: not-allowed;
+}
+
+.status-badge {
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-weight: bold;
+  color: white;
+}
+
+.status-pending {
+  background-color: #ffa000;
+}
+
+.status-judging {
+  background-color: #2196f3;
+}
+
+.status-accepted {
+  background-color: #4caf50;
+}
+
+.status-wrong {
+  background-color: #f44336;
+}
+
+.status-tle {
+  background-color: #ff5722;
+}
+
+.status-error {
+  background-color: #9c27b0;
+}
+
+.error-message {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #ffebee;
+  color: #c62828;
+  border-radius: 4px;
+}
+
+.success-message {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #e8f5e9;
+  color: #2e7d32;
+  border-radius: 4px;
+}
+
+.error-details {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #ffebee;
+  color: #c62828;
+  border-radius: 4px;
+}

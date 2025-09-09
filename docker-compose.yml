@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  api-gateway:
+    build:
+      context: ./api-gateway
+    ports:
+      - "8000:8000"
+    depends_on:
+      - user-service
+      - submission-service
+    networks:
+      - codesnap-network
+    environment:
+      - USER_SERVICE_URL=http://user-service:3001
+      - SUBMISSION_SERVICE_URL=http://submission-service:3002
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api-gateway
+    networks:
+      - codesnap-network
+    environment:
+      - API_GATEWAY_URL=http://api-gateway:8000
+
+  user-service:
+    build:
+      context: ./user-service
+    depends_on:
+      - postgres
+      - rabbitmq
+    networks:
+      - codesnap-network
+    environment:
+      - DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+
+  submission-service:
+    build:
+      context: ./submission-service
+    depends_on:
+      - postgres
+      - rabbitmq
+    networks:
+      - codesnap-network
+    environment:
+      - DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+
+  judge-worker:
+    build:
+      context: ./judge-worker
+    depends_on:
+      - postgres
+      - rabbitmq
+    networks:
+      - codesnap-network
+    environment:
+      - DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock  # Required for creating secure execution sandboxes
+
+  postgres:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: codesnap
+      POSTGRES_PASSWORD: codesnap
+      POSTGRES_DB: codesnap
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+      - ./database/init.sh:/docker-entrypoint-initdb.d/init.sh
+    ports:
+      - "5432:5432"
+    networks:
+      - codesnap-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"  # AMQP port
+      - "15672:15672" # Management UI port
+    networks:
+      - codesnap-network
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+networks:
+  codesnap-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
