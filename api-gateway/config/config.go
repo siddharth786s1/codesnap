@@ -32,6 +32,11 @@ func GetConfig() *Config {
 				URL:      getEnv("SUBMISSION_SERVICE_URL", "http://submission-service:3002"),
 				Patterns: []string{"/api/v1/submissions"},
 			},
+			{
+				Name:     "problem-service",
+				URL:      getEnv("PROBLEM_SERVICE_URL", "http://problem-service:3004"),
+				Patterns: []string{"/api/v1/problems", "/api/v1/images"},
+			},
 		},
 	}
 }

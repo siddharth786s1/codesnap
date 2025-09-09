@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,11 +35,11 @@ type SubmissionTask struct {
 
 // TestCase represents a test case for a problem
 type TestCase struct {
-	ID            int
-	ProblemID     int
-	InputData     string
+	ID             int
+	ProblemID      int
+	InputData      string
 	ExpectedOutput string
-	IsSample      bool
+	IsSample       bool
 }
 
 // JudgeResult represents the result of judging a submission
@@ -67,7 +66,7 @@ func main() {
 		log.Fatalf("Failed to ping database: %v", err)
 	}
 	log.Println("Connected to PostgreSQL")
-	
+
 	// Start a simple health check HTTP server
 	go startHealthCheckServer()
 

@@ -5,7 +5,7 @@ func startHealthCheckServer() {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok","service":"judge-worker"}`))
 	})
-	
+
 	// Listen on port 3003
 	log.Println("Starting health check server on port 3003")
 	if err := http.ListenAndServe(":3003", nil); err != nil {

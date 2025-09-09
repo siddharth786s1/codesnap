@@ -15,8 +15,24 @@ CREATE TABLE problems (
     id SERIAL PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     description_text TEXT NOT NULL,
+    input_format TEXT,
+    output_format TEXT,
     constraints_json JSONB NOT NULL,
+    difficulty VARCHAR(20) CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    time_limit_ms INTEGER DEFAULT 1000,
+    memory_limit_mb INTEGER DEFAULT 256,
     created_by_user_id INTEGER REFERENCES users(id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    source_type VARCHAR(20) DEFAULT 'manual' CHECK (source_type IN ('manual', 'image', 'ai_generated'))
+);
+
+-- Create Problem Images Table
+CREATE TABLE problem_images (
+    id SERIAL PRIMARY KEY,
+    problem_id INTEGER REFERENCES problems(id),
+    image_path VARCHAR(255) NOT NULL,
+    original_filename VARCHAR(255) NOT NULL,
+    raw_ocr_text TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

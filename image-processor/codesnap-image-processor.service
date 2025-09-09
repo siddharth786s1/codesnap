@@ -1,0 +1,20 @@
+[Unit]
+Description=CodeSnap Image Processor Service
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/codesnap
+ExecStartPre=/usr/bin/docker-compose -f /opt/codesnap/docker-compose.yml pull image-processor
+ExecStart=/usr/bin/docker-compose -f /opt/codesnap/docker-compose.yml up image-processor
+ExecStop=/usr/bin/docker-compose -f /opt/codesnap/docker-compose.yml stop image-processor
+Restart=always
+RestartSec=10
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=codesnap-image-processor
+
+[Install]
+WantedBy=multi-user.target

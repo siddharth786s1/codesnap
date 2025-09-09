@@ -65,6 +65,25 @@ services:
     volumes:
       - ./submission-service:/app
       - /app/node_modules
+      
+  problem-service:
+    build:
+      context: ./problem-service
+      args:
+        NODE_ENV: development
+    ports:
+      - "3004:3004"
+    depends_on:
+      - postgres
+      - image-processor
+    networks:
+      - codesnap-network
+    env_file:
+      - ./problem-service/.env
+    volumes:
+      - ./problem-service:/app
+      - ./problem-service/uploads:/app/uploads
+      - /app/node_modules
 
   judge-worker:
     build:
@@ -81,6 +100,26 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./judge-worker:/app
+
+  image-processor:
+    build:
+      context: ./image-processor
+    ports:
+      - "5000:5000"
+    networks:
+      - codesnap-network
+    env_file:
+      - ./image-processor/.env
+    volumes:
+      - ./image-processor:/app
+      - image_uploads:/app/uploads
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
 
   postgres:
     image: postgres:14-alpine
@@ -114,3 +153,4 @@ networks:
 volumes:
   postgres_data:
   rabbitmq_data:
+  image_uploads:

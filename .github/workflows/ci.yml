@@ -1,0 +1,236 @@
+name: CodeSnap CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '16'
+          cache: 'npm'
+          
+      - name: Lint frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run lint
+          
+      - name: Lint user-service
+        run: |
+          cd user-service
+          npm ci
+          npm run lint
+          
+      - name: Lint submission-service
+        run: |
+          cd submission-service
+          npm ci
+          npm run lint
+          
+      - name: Lint problem-service
+        run: |
+          cd problem-service
+          npm ci
+          npm run lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:14-alpine
+        env:
+          POSTGRES_USER: codesnap
+          POSTGRES_PASSWORD: codesnap
+          POSTGRES_DB: codesnap
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          
+      rabbitmq:
+        image: rabbitmq:3-management
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '16'
+          cache: 'npm'
+          
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.19'
+          
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+          
+      - name: Initialize database
+        run: |
+          PGPASSWORD=codesnap psql -h localhost -U codesnap -d codesnap -f database/schema.sql
+          
+      - name: Test user-service
+        run: |
+          cd user-service
+          npm ci
+          npm test
+        env:
+          DATABASE_URL: postgres://codesnap:codesnap@localhost:5432/codesnap
+          JWT_SECRET: test_secret_key
+          NODE_ENV: test
+          
+      - name: Test submission-service
+        run: |
+          cd submission-service
+          npm ci
+          npm test
+        env:
+          DATABASE_URL: postgres://codesnap:codesnap@localhost:5432/codesnap
+          RABBITMQ_URL: amqp://localhost:5672
+          JWT_SECRET: test_secret_key
+          NODE_ENV: test
+          
+      - name: Test problem-service
+        run: |
+          cd problem-service
+          npm ci
+          npm test
+        env:
+          DATABASE_URL: postgres://codesnap:codesnap@localhost:5432/codesnap
+          JWT_SECRET: test_secret_key
+          NODE_ENV: test
+          
+      - name: Test judge-worker
+        run: |
+          cd judge-worker
+          go test ./...
+        env:
+          DATABASE_URL: postgres://codesnap:codesnap@localhost:5432/codesnap?sslmode=disable
+          RABBITMQ_URL: amqp://localhost:5672/
+          
+      - name: Test api-gateway
+        run: |
+          cd api-gateway
+          go test ./...
+        env:
+          PORT: 8000
+          
+      - name: Test image-processor
+        run: |
+          cd image-processor
+          pip install -r requirements.txt
+          python -m pytest
+        env:
+          UPLOAD_FOLDER: /tmp/uploads
+          OCR_CONFIDENCE_THRESHOLD: 60
+          LOG_LEVEL: INFO
+          FLASK_DEBUG: false
+
+  build:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+        
+      - name: Build frontend
+        uses: docker/build-push-action@v4
+        with:
+          context: ./frontend
+          push: false
+          load: true
+          tags: codesnap/frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          
+      - name: Build user-service
+        uses: docker/build-push-action@v4
+        with:
+          context: ./user-service
+          push: false
+          load: true
+          tags: codesnap/user-service:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          
+      - name: Build submission-service
+        uses: docker/build-push-action@v4
+        with:
+          context: ./submission-service
+          push: false
+          load: true
+          tags: codesnap/submission-service:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          
+      - name: Build problem-service
+        uses: docker/build-push-action@v4
+        with:
+          context: ./problem-service
+          push: false
+          load: true
+          tags: codesnap/problem-service:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          
+      - name: Build judge-worker
+        uses: docker/build-push-action@v4
+        with:
+          context: ./judge-worker
+          push: false
+          load: true
+          tags: codesnap/judge-worker:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          
+      - name: Build image-processor
+        uses: docker/build-push-action@v4
+        with:
+          context: ./image-processor
+          push: false
+          load: true
+          tags: codesnap/image-processor:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          
+      - name: Build api-gateway
+        uses: docker/build-push-action@v4
+        with:
+          context: ./api-gateway
+          push: false
+          load: true
+          tags: codesnap/api-gateway:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

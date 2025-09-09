@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
 import './IdeView.css';
 
-const IdeView = ({ problemId }) => {
+const IdeView = ({ defaultProblemId }) => {
+  const { problemId } = useParams();
+  const currentProblemId = problemId || defaultProblemId || 1;
+  
   // State for code editor
   const [language, setLanguage] = useState('python');
   const [code, setCode] = useState('');
@@ -14,23 +18,10 @@ const IdeView = ({ problemId }) => {
   const [submissionStatus, setSubmissionStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
   
-  // Sample problem data (in a real app, this would come from an API)
-  const [problem, setProblem] = useState({
-    id: problemId || 1,
-    title: 'Sum Two Numbers',
-    description: 'Write a function that takes two integers as input and returns their sum.',
-    constraints: {
-      time_limit_ms: 1000,
-      memory_limit_mb: 256,
-      input_format: 'Two integers A and B (1 ≤ A, B ≤ 10^9)',
-      output_format: 'A single integer - the sum of A and B'
-    },
-    samples: [
-      { input: '5 3', output: '8', explanation: '5 + 3 = 8' },
-      { input: '100 200', output: '300', explanation: '100 + 200 = 300' }
-    ]
-  });
+  // Problem data state
+  const [problem, setProblem] = useState(null);
 
   // Initial code templates for different languages
   const templates = {
@@ -93,6 +84,53 @@ rl.on('line', (line) => {
     rl.close();
 });`
   };
+
+  // Fetch problem data when the component loads or problemId changes
+  useEffect(() => {
+    const fetchProblemData = async () => {
+      setLoading(true);
+      try {
+        // Get the JWT token from localStorage (in a real app)
+        const token = localStorage.getItem('jwt_token') || 'dummy_token';
+        const apiVersion = process.env.REACT_APP_API_VERSION || 'v1';
+        
+        const response = await axios.get(
+          `/api/${apiVersion}/problems/${currentProblemId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+        
+        setProblem(response.data);
+      } catch (err) {
+        console.error('Error fetching problem data:', err);
+        setError('Failed to load problem data');
+        
+        // Set default problem data as fallback
+        setProblem({
+          id: currentProblemId,
+          title: 'Sum Two Numbers',
+          description: 'Write a function that takes two integers as input and returns their sum.',
+          constraints: {
+            time_limit_ms: 1000,
+            memory_limit_mb: 256,
+            input_format: 'Two integers A and B (1 ≤ A, B ≤ 10^9)',
+            output_format: 'A single integer - the sum of A and B'
+          },
+          samples: [
+            { input: '5 3', output: '8', explanation: '5 + 3 = 8' },
+            { input: '100 200', output: '300', explanation: '100 + 200 = 300' }
+          ]
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchProblemData();
+  }, [currentProblemId]);
 
   // Set initial code template when language changes
   useEffect(() => {
@@ -209,38 +247,46 @@ rl.on('line', (line) => {
   return (
     <div className="ide-container">
       <div className="problem-panel">
-        <h1>{problem.title}</h1>
-        <div className="problem-description">
-          <p>{problem.description}</p>
-          
-          <h3>Constraints</h3>
-          <ul>
-            <li>Time Limit: {problem.constraints.time_limit_ms} ms</li>
-            <li>Memory Limit: {problem.constraints.memory_limit_mb} MB</li>
-            <li>Input Format: {problem.constraints.input_format}</li>
-            <li>Output Format: {problem.constraints.output_format}</li>
-          </ul>
-          
-          <h3>Examples</h3>
-          {problem.samples.map((sample, index) => (
-            <div key={index} className="sample-case">
-              <div className="sample-input">
-                <h4>Input {index + 1}</h4>
-                <pre>{sample.input}</pre>
-              </div>
-              <div className="sample-output">
-                <h4>Output {index + 1}</h4>
-                <pre>{sample.output}</pre>
-              </div>
-              {sample.explanation && (
-                <div className="sample-explanation">
-                  <h4>Explanation</h4>
-                  <p>{sample.explanation}</p>
+        {loading ? (
+          <div className="loading-spinner">Loading problem...</div>
+        ) : problem ? (
+          <>
+            <h1>{problem.title}</h1>
+            <div className="problem-description">
+              <p>{problem.description}</p>
+              
+              <h3>Constraints</h3>
+              <ul>
+                <li>Time Limit: {problem.constraints.time_limit_ms} ms</li>
+                <li>Memory Limit: {problem.constraints.memory_limit_mb} MB</li>
+                <li>Input Format: {problem.constraints.input_format}</li>
+                <li>Output Format: {problem.constraints.output_format}</li>
+              </ul>
+              
+              <h3>Examples</h3>
+              {problem.samples.map((sample, index) => (
+                <div key={index} className="sample-case">
+                  <div className="sample-input">
+                    <h4>Input {index + 1}</h4>
+                    <pre>{sample.input}</pre>
+                  </div>
+                  <div className="sample-output">
+                    <h4>Output {index + 1}</h4>
+                    <pre>{sample.output}</pre>
+                  </div>
+                  {sample.explanation && (
+                    <div className="sample-explanation">
+                      <h4>Explanation</h4>
+                      <p>{sample.explanation}</p>
+                    </div>
+                  )}
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        ) : (
+          <div className="error-message">Failed to load problem data</div>
+        )}
       </div>
       
       <div className="editor-panel">

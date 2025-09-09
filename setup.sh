@@ -21,6 +21,9 @@ echo "📝 Setting up environment files..."
 # Generate random JWT secret
 JWT_SECRET=$(openssl rand -base64 32)
 
+# Create required directories
+mkdir -p problem-service/uploads
+
 # API Gateway
 if [ ! -f api-gateway/.env ]; then
   echo "Creating api-gateway/.env..."
@@ -77,6 +80,36 @@ REACT_APP_API_VERSION=v1
 EOF
 fi
 
+# Problem Service
+if [ ! -f problem-service/.env ]; then
+  echo "Creating problem-service/.env..."
+  cat > problem-service/.env << EOF
+# Problem Service Environment Variables
+PORT=3004
+DATABASE_URL=postgres://codesnap:codesnap@postgres:5432/codesnap
+JWT_SECRET=${JWT_SECRET}
+IMAGE_PROCESSOR_URL=http://image-processor:5000
+NODE_ENV=development
+UPLOAD_DIR=/app/uploads
+EOF
+fi
+
+# Image Processor
+if [ ! -f image-processor/.env ]; then
+  echo "Creating image-processor/.env..."
+  cat > image-processor/.env << EOF
+# Image Processor Environment Variables
+PORT=5000
+UPLOAD_FOLDER=/app/uploads
+OCR_CONFIDENCE_THRESHOLD=60
+LOG_LEVEL=INFO
+FLASK_DEBUG=false
+MAX_CONTENT_LENGTH=10485760  # 10MB max upload size
+ALLOW_DEBUG_ENDPOINTS=false  # Set to true in development to enable debug endpoints
+TESSERACT_CONFIG=--psm 3
+EOF
+fi
+
 echo "✅ Environment files created successfully"
 echo "-------------------------------"
 
@@ -109,9 +142,20 @@ echo "-------------------------------"
 echo "🚀 Starting all services..."
 docker-compose up -d
 
+# Setup image processor dependencies and models
+echo "⏳ Setting up image processor..."
+docker-compose exec image-processor bash -c "chmod +x /app/setup.sh && /app/setup.sh"
+echo "✅ Image processor setup complete!"
+
 echo "✅ Setup complete! CodeSnap is now running."
 echo "-------------------------------"
 echo "📊 Access the application at: http://localhost:3000"
 echo "API Gateway: http://localhost:8000"
+echo "Services:"
+echo "- User Service: http://localhost:3001"
+echo "- Submission Service: http://localhost:3002"
+echo "- Judge Worker: http://localhost:3003"
+echo "- Problem Service: http://localhost:3004"
+echo "- Image Processor: http://localhost:5000"
 echo "-------------------------------"
 echo "To stop all services: docker-compose down"

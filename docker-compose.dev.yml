@@ -25,6 +25,21 @@ services:
     volumes:
       - ./judge-worker:/app
 
+  problem-service:
+    command: npm run dev
+    volumes:
+      - ./problem-service:/app
+      - /app/node_modules
+
+  image-processor:
+    command: flask run --host=0.0.0.0 --port=5000
+    volumes:
+      - ./image-processor:/app
+    environment:
+      - FLASK_APP=app.py
+      - FLASK_ENV=development
+      - PYTHONUNBUFFERED=1
+
   frontend:
     command: npm start
     volumes:
